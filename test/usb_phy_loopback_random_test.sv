@@ -160,12 +160,24 @@ class usb_phy_loopback_random_test extends usb_phy_base_test;
       before_tx_packets = env.tx_wire_checker.packets_checked;
       before_tx_bytes   = env.scoreboard.serial_tx_bytes_checked;
 
-      `uvm_info("LOOPBACK_RANDOM_PACKET", $sformatf(
-        "packet=%0d/%0d speed=%s length=%0d first_delay=%0d inter_byte_gap=%0d SOF=%0b EOP_SE0=%0d",
-        packet_index+1, num_packets, rand_cfg.speed.name(),
-        rand_cfg.payload.size(), rand_cfg.first_delay_cycles,
-        rand_cfg.inter_byte_gap_cycles, rand_cfg.sof_packet,
-        rand_cfg.eop_se0_bits), UVM_MEDIUM)
+      // The USB PHY packet configuration does not randomize the EOP width.
+      // LS/FS EOP is fixed at two SE0 bit times; HS uses its separate
+      // 8-symbol normal EOP or 40-symbol SOF EOP. Keep the log speed-aware.
+      if (rand_cfg.speed == HS) begin
+        `uvm_info("LOOPBACK_RANDOM_PACKET", $sformatf(
+          "packet=%0d/%0d speed=%s length=%0d first_delay=%0d inter_byte_gap=%0d SOF=%0b HS_EOP_SYMBOLS=%0d",
+          packet_index+1, num_packets, rand_cfg.speed.name(),
+          rand_cfg.payload.size(), rand_cfg.first_delay_cycles,
+          rand_cfg.inter_byte_gap_cycles, rand_cfg.sof_packet,
+          rand_cfg.sof_packet ? 40 : 8), UVM_MEDIUM)
+      end
+      else begin
+        `uvm_info("LOOPBACK_RANDOM_PACKET", $sformatf(
+          "packet=%0d/%0d speed=%s length=%0d first_delay=%0d inter_byte_gap=%0d SOF=%0b EOP_SE0_BITS=2",
+          packet_index+1, num_packets, rand_cfg.speed.name(),
+          rand_cfg.payload.size(), rand_cfg.first_delay_cycles,
+          rand_cfg.inter_byte_gap_cycles, rand_cfg.sof_packet), UVM_MEDIUM)
+      end
 
       // DUT -> physical bus TX.
       tx_seq.start(env.phy_ag.sequencer);
@@ -239,8 +251,11 @@ class usb_phy_loopback_random_test extends usb_phy_base_test;
 
         // Peer -> DUT RX. The peer transmits the byte stream decoded from the
         // DUT's pins, rather than copying the original source payload.
+        // The peer BFM's send_packet() takes an LS/FS SE0 width. This PHY
+        // uses the USB-defined two-bit SE0 EOP; HS ignores this argument and
+        // generates its speed-specific 8/40-symbol EOP from hs_sof_eop.
         env.usb_ag.send_packet(observed_bytes,
-                               rand_cfg.eop_se0_bits,
+                               2,
                                rand_cfg.sof_packet);
 
         case (env_cfg.speed)
@@ -293,4 +308,5 @@ class usb_phy_loopback_random_test extends usb_phy_base_test;
     phase.drop_objection(this);
   endtask
 endclass
+
 

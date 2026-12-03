@@ -1,0 +1,1 @@
+s1(03Dec2026:10:41:10):  xrun -64bit -uvm -sv -access +rwc -f filelist.f -top top_tb +UVM_TESTNAME=usb_phy_tx_sie_protocol_test +USB_SPEED=0 +USB_FAULT=1 +RESET_CASE=0 +UVM_VERBOSITY=UVM_MEDIUM -seed 10 -l logs/usb_phy_tx_sie_protocol_test_speed0_seed10_run0.log 
